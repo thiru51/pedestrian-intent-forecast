@@ -1,0 +1,24 @@
+device=cuda:0 (NVIDIA GeForce RTX 4080 Laptop GPU), sm_89, 11.6 GiB total / 10.4 GiB free, bf16=True, amp=bfloat16, tf32=True
+data: jaad 7060 windows from 143 videos, positive rate 0.523; 1 folds by video, 10 seeds, 30 epochs
+
+fold 0 seed 0  pose_only 0.408  context 0.538  context+pose 0.602  full 0.659  (29s)
+fold 0 seed 1  pose_only 0.394  context 0.664  context+pose 0.584  full 0.621  (57s)
+fold 0 seed 2  pose_only 0.439  context 0.618  context+pose 0.603  full 0.623  (84s)
+fold 0 seed 3  pose_only 0.390  context 0.691  context+pose 0.633  full 0.561  (112s)
+fold 0 seed 4  pose_only 0.332  context 0.661  context+pose 0.606  full 0.667  (140s)
+fold 0 seed 5  pose_only 0.329  context 0.644  context+pose 0.661  full 0.648  (167s)
+fold 0 seed 6  pose_only 0.365  context 0.600  context+pose 0.671  full 0.620  (195s)
+fold 0 seed 7  pose_only 0.357  context 0.642  context+pose 0.613  full 0.633  (222s)
+fold 0 seed 8  pose_only 0.309  context 0.650  context+pose 0.653  full 0.646  (252s)
+fold 0 seed 9  pose_only 0.392  context 0.670  context+pose 0.583  full 0.675  (280s)
+
+arm                 AP     AUC  AP occl  AP clear
+pose_only       0.3715  0.5189   0.5026    0.3568
+context         0.6378  0.7586   0.7649    0.6349
+context+pose    0.6210  0.7473   0.6106    0.6365
+full            0.6354  0.7602   0.6084    0.6516
+context+pose - context       dAP -0.0168  folds+ 0/0  95% CI [-0.0168, -0.0168]
+full - context+pose          dAP +0.0144  folds+ 1/0  95% CI [+0.0144, +0.0144]
+full - pose_only             dAP +0.2639  folds+ 1/0  95% CI [+0.2639, +0.2639]
+
+wrote artifacts/factorial_jaad_split.json

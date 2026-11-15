@@ -52,9 +52,11 @@ def main():
     p.add_argument("--data-root", default="")
     p.add_argument("--epochs", type=int, default=0)
     p.add_argument("--repeats", type=int, default=3, help="seeds per arm")
+    p.add_argument("--pose-cache", dest="pose_cache", default="", help="the .npz from scripts/extract_pose.py; without it both arms run pose-free")
     p.add_argument("--out", default="artifacts/gesture_ablation.json")
     add_hardware_args(p)
     args = p.parse_args()
+    pose_state = ("WITH pose from " + args.pose_cache) if args.pose_cache else "WITHOUT pose"
 
     cfg = load(args.config)
     if args.epochs:
@@ -67,7 +69,7 @@ def main():
     print(info.summary())
 
     # No pose cache on purpose: the clips are not required for this comparison.
-    train_windows, val_windows = build(cfg.data, None)
+    train_windows, val_windows = build(cfg.data, args.pose_cache or None)
     train_ds, val_ds = PedestrianWindows(train_windows), PedestrianWindows(val_windows)
     workers = None if cfg.num_workers < 0 else cfg.num_workers
     train_loader = make_loader(train_ds, cfg.batch_size, info, True, workers)
@@ -82,7 +84,7 @@ def main():
     print(f"split: by video, {len({w.video_id for w in train_windows})} train / "
           f"{len({w.video_id for w in val_windows})} val, no overlap")
     print(f"protocol: {args.repeats} seeds per arm, {cfg.train.epochs} epochs, "
-          f"identical data and schedule. Both arms run WITHOUT pose.\n")
+          f"identical data and schedule. Both arms run {pose_state}.\n")
 
     pos_weight = train_ds.pos_weight()
     finals = {a: [] for a in ARMS}
@@ -120,7 +122,7 @@ def main():
 
     out = {"source": cfg.data.source, "device": str(info.device),
            "epochs": cfg.train.epochs, "seeds": args.repeats,
-           "pose": "absent -- both arms; JAAD clips not downloaded",
+           "pose": ("present, both arms" if args.pose_cache else "absent, both arms"),
            "n_train_windows": len(train_ds), "n_val_windows": len(val_ds),
            "val_positive_rate": val_ds.positive_rate,
            "arms": {a: {"ap_mean": agg(a)[0], "ap_std": agg(a)[1], "ap_all": agg(a)[2],
