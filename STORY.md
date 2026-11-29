@@ -116,13 +116,41 @@ real JAAD video" is true on JAAD's official split only. The claim that holds up 
 *"scene context carried the prediction; pose and a gesture head added nothing measurable
 under cross-validation"*. That is a stronger thing to be able to say, and to defend.
 
+### Is it the driver's reaction? (`scripts/ego_leak_cv.py`, 30 Nov)
+
+Three of the 21 context numbers describe **our own car**, not the pedestrian: its speed, its
+acceleration, and box height x speed. JAAD was filmed by a human driver who slows down for
+people about to cross, so the model could "predict" crossing by noticing the car braking.
+On a self-driving car that would be circular. Tested with 5 versions of the model, same 5
+video folds, 5 seeds each (125 models, 12 minutes):
+
+| arm | AP | AUC | AP while car cruising |
+|---|---|---|---|
+| context (all 21) | 0.693 | 0.674 | 0.678 |
+| context without the car's own speed | 0.689 | 0.664 | 0.679 |
+| the car's own speed only | 0.535 | 0.511 | 0.588 |
+| context without car speed + pose | 0.653 | 0.654 | 0.646 |
+| pose only | 0.634 | 0.625 | 0.627 |
+
+("While car cruising" = the 20% of windows where the car was never stopped or slowing down
+in the 16 frames watched, i.e. before any visible driver reaction.)
+
+- **No leak on JAAD.** Removing the car's speed changes AP by +0.004 (95% range -0.020 to
+  +0.031). The car's speed alone scores AUC 0.51, a coin flip.
+- So context wins because of **where the pedestrian is and how they move** (box position,
+  distance to the car's path, velocity), not because of the driver.
+- Pose still adds nothing once the car's speed is gone (-0.036 AP, helps in 1 of 5 folds).
+- Limit: JAAD's car speed is a coarse label (stopped / slow / fast / slowing / speeding
+  up). PIE has real speedometer data, and published work (PIP-Net, CAPFI) finds models do
+  lean on it there, so the check still matters for PIE or a real car.
+
 ---
 
 ## Future
 
 1. **Better pose, then re-test.** Run a stronger pose model (or filter out tiny boxes where
    MediaPipe fails) and check whether pose starts to add over context.
-2. **Look at what context is using.** Ablate inside context (distance to road, own-car
-   speed, occlusion flag, past path) to find which part carries the prediction.
+2. **Look at what context is using.** Own-car speed is ruled out (30 Nov). Next: ablate
+   the pedestrian-side channels (distance to road, box position, past path, occlusion).
 3. **PIE dataset** (74 GB of clips, not downloaded) for a second real-world test.
 4. Report AUC alongside AP everywhere, since test sets differ in how many people cross.

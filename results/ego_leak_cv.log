@@ -1,0 +1,43 @@
+device=cuda:0 (NVIDIA GeForce RTX 4080 Laptop GPU), sm_89, 11.6 GiB total / 9.6 GiB free, bf16=True, amp=bfloat16, tf32=True
+data: jaad 7060 windows, positive rate 0.523; cruising 20.0% of windows (positive rate 0.553) vs reacting (positive rate 0.515); 5 folds, 5 seeds, 30 epochs
+
+fold 0 seed 0  context 0.666  context-ego 0.739  ego_only 0.567  context-ego+pose 0.738  pose_only 0.665  (29s)
+fold 0 seed 1  context 0.669  context-ego 0.733  ego_only 0.584  context-ego+pose 0.656  pose_only 0.664  (55s)
+fold 0 seed 2  context 0.691  context-ego 0.726  ego_only 0.565  context-ego+pose 0.715  pose_only 0.677  (83s)
+fold 0 seed 3  context 0.703  context-ego 0.684  ego_only 0.585  context-ego+pose 0.676  pose_only 0.663  (114s)
+fold 0 seed 4  context 0.658  context-ego 0.631  ego_only 0.578  context-ego+pose 0.701  pose_only 0.704  (143s)
+fold 1 seed 0  context 0.409  context-ego 0.412  ego_only 0.538  context-ego+pose 0.574  pose_only 0.627  (175s)
+fold 1 seed 1  context 0.467  context-ego 0.433  ego_only 0.530  context-ego+pose 0.477  pose_only 0.562  (204s)
+fold 1 seed 2  context 0.414  context-ego 0.386  ego_only 0.548  context-ego+pose 0.469  pose_only 0.581  (233s)
+fold 1 seed 3  context 0.480  context-ego 0.434  ego_only 0.546  context-ego+pose 0.512  pose_only 0.579  (263s)
+fold 1 seed 4  context 0.399  context-ego 0.394  ego_only 0.533  context-ego+pose 0.480  pose_only 0.596  (291s)
+fold 2 seed 0  context 0.795  context-ego 0.746  ego_only 0.594  context-ego+pose 0.620  pose_only 0.768  (322s)
+fold 2 seed 1  context 0.733  context-ego 0.637  ego_only 0.592  context-ego+pose 0.710  pose_only 0.757  (350s)
+fold 2 seed 2  context 0.761  context-ego 0.767  ego_only 0.605  context-ego+pose 0.608  pose_only 0.791  (377s)
+fold 2 seed 3  context 0.776  context-ego 0.683  ego_only 0.600  context-ego+pose 0.717  pose_only 0.790  (404s)
+fold 2 seed 4  context 0.811  context-ego 0.781  ego_only 0.598  context-ego+pose 0.711  pose_only 0.771  (431s)
+fold 3 seed 0  context 0.870  context-ego 0.866  ego_only 0.556  context-ego+pose 0.778  pose_only 0.647  (461s)
+fold 3 seed 1  context 0.865  context-ego 0.808  ego_only 0.553  context-ego+pose 0.748  pose_only 0.676  (488s)
+fold 3 seed 2  context 0.832  context-ego 0.839  ego_only 0.524  context-ego+pose 0.763  pose_only 0.642  (514s)
+fold 3 seed 3  context 0.840  context-ego 0.888  ego_only 0.569  context-ego+pose 0.731  pose_only 0.625  (541s)
+fold 3 seed 4  context 0.809  context-ego 0.850  ego_only 0.549  context-ego+pose 0.788  pose_only 0.627  (569s)
+fold 4 seed 0  context 0.735  context-ego 0.771  ego_only 0.421  context-ego+pose 0.656  pose_only 0.474  (599s)
+fold 4 seed 1  context 0.714  context-ego 0.758  ego_only 0.421  context-ego+pose 0.629  pose_only 0.508  (626s)
+fold 4 seed 2  context 0.737  context-ego 0.738  ego_only 0.424  context-ego+pose 0.574  pose_only 0.517  (653s)
+fold 4 seed 3  context 0.731  context-ego 0.749  ego_only 0.377  context-ego+pose 0.630  pose_only 0.469  (680s)
+fold 4 seed 4  context 0.763  context-ego 0.773  ego_only 0.427  context-ego+pose 0.660  pose_only 0.469  (707s)
+
+arm                     AP     AUC  AP cruise  AUC cruise  AP react
+context             0.6931  0.6744     0.6777      0.5927    0.6955
+context-ego         0.6891  0.6635     0.6792      0.6000    0.6887
+ego_only            0.5354  0.5107     0.5883      0.5176    0.5257
+context-ego+pose    0.6528  0.6536     0.6455      0.5946    0.6512
+pose_only           0.6339  0.6246     0.6274      0.5925    0.6379
+context - context-ego            ap           dAP +0.0040  folds+ 2/5  95% CI [-0.0203, +0.0308]
+context - context-ego            ap_cruising  dAP -0.0015  folds+ 3/5  95% CI [-0.0613, +0.0445]
+context-ego+pose - context-ego   ap           dAP -0.0362  folds+ 1/5  95% CI [-0.0966, +0.0356]
+context-ego+pose - context-ego   ap_cruising  dAP -0.0337  folds+ 1/5  95% CI [-0.0859, +0.0323]
+context-ego+pose - pose_only     ap           dAP +0.0189  folds+ 3/5  95% CI [-0.0709, +0.1088]
+context-ego+pose - pose_only     ap_cruising  dAP +0.0181  folds+ 3/5  95% CI [-0.1226, +0.1629]
+
+wrote artifacts/ego_leak_cv_jaad.json
