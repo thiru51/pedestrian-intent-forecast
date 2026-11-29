@@ -1,35 +1,67 @@
 # pedestrian-intent-forecast
 
 Predict whether a pedestrian is about to cross the road **1.5 seconds before
-they step off the kerb**, by combining body pose, gesture and scene context
-instead of waiting for their trajectory to give it away.
+they step off the kerb**, from body pose, gesture and scene context, instead of
+waiting for their trajectory to give it away. And then measure honestly which
+of those inputs actually carries the prediction.
 
 The repository contains the full pipeline: parsers for the JAAD and PIE
 annotation releases, a CARLA simulator collector that generates crossing
 scenarios with exact labels, a pose feature encoder, a scene-context encoder, a
 gesture taxonomy modelled on TITAN, a small temporal transformer over 16-frame
-windows, an intent head, a trajectory head, a pose-only baseline for the
-ablation, a training loop, and an ONNX export with a numerical round-trip
+windows, an intent head, a trajectory head, a pose-only baseline, cross-validated
+ablations, a training loop, and an ONNX export with a numerical round-trip
 check.
 
 ---
 
-## Status — read this before quoting any number
+## Results at a glance (updated 30 Nov 2026)
+
+On **real pedestrians** (JAAD, 7,060 windows from 143 videos, MediaPipe pose over 686
+tracks), under **5-fold cross-validation split by video**:
+
+| Model | AP | AUC |
+| --- | --- | --- |
+| pose only | 0.640 | 0.627 |
+| **scene context only** | **0.685** | **0.668** |
+| context + pose | 0.651 | 0.652 |
+| context + pose + gesture head (the full model) | 0.654 | 0.656 |
+
+(10 seeds x 5 folds = 200 trained models, `scripts/factorial_cv.py`. The share of
+crossers is 0.52, which is what a model that guesses would score on AP.)
+
+1. **Scene context carries the prediction.** Where the pedestrian stands, how far they
+   are from the car's path and how their box moves. Adding pose never helped by a
+   measurable amount (-0.033 AP, helps in 2 of 5 folds); the gesture head adds +0.002.
+2. **It is not a shortcut through the driver's braking.** Three context channels
+   describe the ego car (speed, acceleration, inverse time-to-contact), and a human
+   driver slows for people about to cross. Removing them changes AP by +0.004, and the
+   ego channels alone score AUC 0.51, a coin flip (`scripts/ego_leak_cv.py`, 125 models).
+3. **Earlier headlines that did not survive.** On JAAD's single official split, the full
+   model beats pose-only by +0.26 AP, but on that split pose alone is a coin flip (AUC
+   0.52); across five splits the gap is +0.014. And CARLA's "fusion helps 2.5x more on
+   occluded pedestrians" is 0.8x on real video. Both are kept in [RESULTS.md](RESULTS.md)
+   with the dataset attached.
+4. **Honest limit.** MediaPipe pose on small, partly hidden dashcam pedestrians is noisy.
+   "Pose adds nothing" is a statement about this pose pipeline on JAAD, not about body
+   language in general.
+
+The plain-language version of the whole story is in [STORY.md](STORY.md).
+
+## Status
 
 | Thing | State |
 | --- | --- |
 | Pipeline (windows -> features -> model -> loss -> metrics -> ONNX) | Implemented, runs end to end |
-| Unit tests | 59 tests, all passing |
+| Unit tests | 64 tests, all passing |
 | JAAD annotation parser | Verified against the real released XML (346 videos) |
 | PIE annotation parser | Verified against the real released zips (53 videos) |
-| CARLA recording parser | Written, unit-tested against a committed fixture |
-| CARLA collector | Run against a live CARLA 0.9.16 server; **222 episodes** collected |
-| Training on CARLA episodes | **Done.** Fused vs pose-only ablation, 3 seeds, split by episode. See [RESULTS.md](RESULTS.md) |
+| CARLA collector and parser | Run against a live CARLA 0.9.16 server; **222 episodes** collected; parser unit-tested against a committed fixture |
+| Training on CARLA | **Done.** Fused vs pose-only, 3 seeds, split by episode |
+| Training on real JAAD video | **Done.** Clips downloaded (2.9 GB), MediaPipe pose over **686 tracks, 132,700 pedestrian-frames** |
+| Cross-validated ablations on JAAD | **Done.** Input factorial (16 Nov) and ego-speed leak test (30 Nov), above |
+| Training on real PIE video | **Not done.** PIE clips (74 GB) not downloaded |
 | ONNX export + round trip | Verified numerically, see below |
-| Training on real JAAD video | **Done.** Clips downloaded (2.9 GB), MediaPipe pose over **686 tracks, 132,700 pedestrian-frames**, 3 seeds, split by video. See [RESULTS.md](RESULTS.md) |
-| Training on real PIE video | **Has not happened.** PIE clips (74 GB) not yet obtained |
-| Accuracy on synthetic CARLA | AP **0.943** fused vs **0.830** pose-only; gain is 2.5x larger on occluded pedestrians |
-| Accuracy on real pedestrians (JAAD) | AP **0.633** fused vs **0.385** pose-only, per-seed ranges do not overlap. The CARLA occlusion advantage does **not** reproduce (0.8x on JAAD vs 2.5x on CARLA) |
 | On-device (Jetson) latency | **Not benchmarked.** There is no physical device here |
 
 The smoke test and the default plumbing checks run on **synthetic data** generated
@@ -180,6 +212,9 @@ weight:
   1/distance under a fixed focal length, so height times ego speed is a usable
   inverse time-to-contact.
 
+Measured since: on JAAD this branch alone matches or beats every model that adds pose
+(see Results at a glance), and the three ego-car channels are not what makes it work.
+
 ### 4. Gesture taxonomy — borrowed, not invented
 
 The label set in `src/pif/taxonomy.py` is modelled on the hierarchy from
@@ -257,6 +292,10 @@ model wins, the win has to be attributable to the extra inputs and not to a
 bigger backbone or a longer run. That is the point of holding everything else
 identical.
 
+How it came out: the fused model does beat this baseline on CARLA and on JAAD's official
+split, but the cross-validated factorial (`scripts/factorial_cv.py`) shows the gain comes
+from the context branch, not from fusing it with pose. Context alone is the strongest arm.
+
 ---
 
 ## Layout
@@ -312,6 +351,9 @@ scripts/
   smoke_test.py        the whole path once, on synthetic data
   train.py             train one model
   run_ablation.py      fused vs pose-only, multiple seeds
+  gesture_ablation.py  context with vs without the gesture head
+  factorial_cv.py      pose / context / context+pose / full, 5-fold CV by video
+  ego_leak_cv.py       context with vs without the ego-car channels, 5-fold CV
   evaluate.py          score a checkpoint, and print the operating curve
   export_onnx.py       export to ONNX and verify the round trip
   extract_pose.py      the only script that needs the video clips
@@ -322,7 +364,7 @@ configs/
   fusion.yaml          the full model
   pose_only.yaml       the ablation target
 
-tests/                 58 tests: taxonomy, features, windowing, metrics, and
+tests/                 64 tests: taxonomy, features, windowing, metrics, and
   fixtures/carla/      the CARLA parser against a small committed fixture
 ```
 
@@ -398,7 +440,7 @@ pixi run test            # pytest tests -q
 pixi run smoke           # the synthetic end-to-end smoke test
 pixi run export-onnx     # export + round-trip verification
 pixi run parse-jaad      # parse the real JAAD annotations
-pixi run train           # NOT YET RUN - see "Training" below
+pixi run train           # see "Training and the ablations" below
 pixi run train-baseline
 pixi run ablation
 pixi run eval
@@ -582,9 +624,9 @@ encodes it with `encode_pose`, and writes one `.npz` keyed
 
 ## Getting CARLA data
 
-JAAD and PIE are gated. CARLA is not, and it hands over labels a human
-annotator cannot produce. This is how the project gets real training sequences
-before the dataset access lands.
+CARLA hands over labels a human annotator cannot produce: exact crossing frames
+and measured occlusion. It was the project's first source of training sequences,
+before the JAAD clips were downloaded.
 
 ### 1. Fetch and launch the simulator
 
@@ -699,8 +741,10 @@ CARLA. The frames are right; that one printed number is not.
 
 ### What has actually been collected
 
-One run against a live CARLA 0.9.16 server on Town10HD_Opt, with
-`--episodes 20 --scenario mixed --no-frames --episode-seconds 14`:
+**222 episodes** on Town10HD_Opt at 20 Hz, with RGB frames, are what the CARLA
+results in [RESULTS.md](RESULTS.md) were trained on (141 train / 50 val episodes,
+split by episode). The first, smaller test run, with
+`--episodes 20 --scenario mixed --no-frames --episode-seconds 14`, produced:
 
 | | |
 | --- | --- |
@@ -712,8 +756,7 @@ One run against a live CARLA 0.9.16 server on Town10HD_Opt, with
 | Windows at window=16, lead=30 (1.5 s), stride=4 | 333, 20.4% positive |
 | On disk | 1.2 MB, annotations only |
 
-Those are counts from that run, nothing more. No model has been trained on
-them, so there is still no accuracy number in this repository.
+Those are counts from that first run, nothing more.
 
 ### 4. What you must not do with it
 
@@ -726,8 +769,9 @@ communicative and transportive groups and keeps only the contextual one — that
 last group is derived from the crossing state, which CARLA does know exactly.
 
 And do not report a CARLA score as a result about pedestrians. It is a result
-about a simulator. The plan stands: train on CARLA, evaluate on real JAAD and
-PIE once access lands, and report the two separately.
+about a simulator. The CARLA and JAAD numbers are reported separately, and the
+one CARLA finding that was tested on JAAD (the occlusion advantage) did not
+reproduce.
 
 ---
 
@@ -742,8 +786,20 @@ python scripts/check_gpu.py
 Sample output on the development machine (RTX 4080 Laptop, 12 GB):
 
 ```
-CHECK_GPU_OUTPUT_PLACEHOLDER
+amp dtype        bfloat16
+GradScaler       no
+TF32 matmul      True
+auto batch size  256
+auto num workers 8
+
+benchmark        4096x4096 fp32 matmul
+      5.86 ms/iter    23.46 TFLOP/s
+      2.26 ms/iter    60.68 TFLOP/s  (bfloat16)
+
+peak VRAM this check  0.227 GiB
 ```
+
+(tail of the output, 30 Nov 2026)
 
 Exit code is 0 even with no GPU — everything here runs on CPU. It is non-zero
 only if torch itself is broken.
@@ -756,7 +812,7 @@ pytest tests -q
 ```
 
 ```
-TEST_OUTPUT_PLACEHOLDER
+64 passed in 0.81s
 ```
 
 The tests cover the five things that would silently corrupt every downstream
@@ -836,7 +892,15 @@ It walks the whole path and prints what each stage produced: generate windows
 -> verify the round trip. If it runs clean, the plumbing is intact.
 
 ```
-SMOKE_OUTPUT_PLACEHOLDER
+== result ==============================================================
+before training: n=2032 pos=0.064 AP=0.0471 AUC=0.3647 F1=0.1051 acc=0.1284 miss=0.2000 ADE=0.12791 FDE=0.07527
+after training:  n=2032 pos=0.064 AP=0.2301 AUC=0.8604 F1=0.3361 acc=0.7648 miss=0.0692 ADE=0.01714 FDE=0.02136
+wall clock 2.05s   mean 29,776 samples/s   peak VRAM 0.109 GiB
+train loss 1.6396 -> 0.7828
+
+== onnx export + round trip ============================================
+PASS onnx round-trip: max|dp|=6.706e-08 max|dtraj|=5.960e-08 tol=1.0e-04 batches=[1, 3, 8] providers=['CPUExecutionProvider']
+file 1,858,535 bytes, opset 17
 ```
 
 Again: **synthetic**. The generator was written with context cues that pose
@@ -860,7 +924,9 @@ fails this. Exit code is non-zero on disagreement.
 Measured in this repository:
 
 ```
-ONNX_OUTPUT_PLACEHOLDER
+PASS onnx round-trip: max|dp|=5.960e-08 max|dtraj|=2.980e-08 tol=1.0e-04 batches=[1, 3, 8] providers=['CPUExecutionProvider']
+wrote artifacts/model.onnx (1,841,369 bytes)
+wrote artifacts/onnx_roundtrip.json
 ```
 
 Batch stays a dynamic axis so one file serves a single pedestrian and a batched
@@ -872,12 +938,11 @@ TensorRT. On-device latency is not benchmarked here.
 
 ---
 
-## Training and the ablation — NOT YET RUN
+## Training and the ablations
 
-**Neither of these has been run on real data.** They are written, they are
-tested on synthetic data, and they are waiting on the JAAD/PIE video clips.
-Running them on `source: synthetic` produces pipeline verification, not
-results.
+All of these have been run on real JAAD data with the pose cache; the numbers are in
+Results at a glance and [RESULTS.md](RESULTS.md). Running them on `source: synthetic`
+only verifies the pipeline.
 
 ### Train one model
 
@@ -928,6 +993,20 @@ That delta is the number the project is actually about: does knowing where the
 person is standing and what their hands are doing buy you anything over knowing
 how their body is arranged. On synthetic data the answer is rigged by
 construction, and the script prints a caveat saying exactly that.
+
+This script uses one split. On JAAD a single 16-video test set moves AP by several
+points, so the conclusions in this README come from the cross-validated versions:
+
+```bash
+# pose / context / context+pose / full, 5 folds by video x 10 seeds (~31 min)
+python scripts/factorial_cv.py --pose-cache data/pose_jaad.npz --seeds 10 --folds 5
+
+# context with vs without the ego-car channels, 5 folds x 5 seeds (~12 min)
+python scripts/ego_leak_cv.py --pose-cache data/pose_jaad.npz --seeds 5 --folds 5
+```
+
+Both write a JSON to `artifacts/` with per-run numbers, paired differences and a
+fold-level bootstrap 95% interval (folds are the independent units, not seeds).
 
 ### Evaluate a checkpoint
 
@@ -1087,8 +1166,13 @@ inside an autocast context.
   Human Pose Estimation.** CVPR 2019. HRNet, the estimator this repo is
   structured to swap in for MediaPipe.
 
-Any figure attributed to those papers is theirs, measured on their data. No
-number in this repository is a result on real pedestrian video.
+- Azarmi, Rezaei, Wang & Arabian. **Feature Importance in Pedestrian Intention
+  Prediction: A Context-Aware Review.** arXiv 2409.07645, 2024. Finds bounding boxes
+  and ego speed matter most on PIE and body pose least, which agrees with the JAAD
+  factorial here.
+
+Any figure attributed to those papers is theirs, measured on their data. The
+real-pedestrian numbers in this repository are on JAAD only; PIE has not been run.
 
 ## Licence
 

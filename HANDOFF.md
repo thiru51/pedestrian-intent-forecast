@@ -1,5 +1,10 @@
 # Handoff notes
 
+> **Dated note (3 Sep 2026).** This file describes the project as of that date and is kept for
+> history. Several conclusions in it were later revised on real data. For current results
+> read [README.md](README.md) (Results at a glance), [RESULTS.md](RESULTS.md) and
+> [STORY.md](STORY.md).
+
 The README explains the idea, [RESULTS.md](RESULTS.md) has the measured numbers. This file
 is about the state of the code and the decisions behind it.
 

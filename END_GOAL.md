@@ -1,5 +1,10 @@
 # End goal
 
+> **Dated note (31 Aug 2026).** This file describes the project as of that date and is kept for
+> history. Several conclusions in it were later revised on real data. For current results
+> read [README.md](README.md) (Results at a glance), [RESULTS.md](RESULTS.md) and
+> [STORY.md](STORY.md).
+
 ## The one sentence version
 
 A model that tells a vehicle's planner "this person is about to step into the

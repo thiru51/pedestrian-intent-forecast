@@ -118,7 +118,7 @@ under cross-validation"*. That is a stronger thing to be able to say, and to def
 
 ### Is it the driver's reaction? (`scripts/ego_leak_cv.py`, 30 Nov)
 
-Three of the 21 context numbers describe **our own car**, not the pedestrian: its speed, its
+Three of the 23 context numbers describe **our own car**, not the pedestrian: its speed, its
 acceleration, and box height x speed. JAAD was filmed by a human driver who slows down for
 people about to cross, so the model could "predict" crossing by noticing the car braking.
 On a self-driving car that would be circular. Tested with 5 versions of the model, same 5
@@ -126,7 +126,7 @@ video folds, 5 seeds each (125 models, 12 minutes):
 
 | arm | AP | AUC | AP while car cruising |
 |---|---|---|---|
-| context (all 21) | 0.693 | 0.674 | 0.678 |
+| context (all 23) | 0.693 | 0.674 | 0.678 |
 | context without the car's own speed | 0.689 | 0.664 | 0.679 |
 | the car's own speed only | 0.535 | 0.511 | 0.588 |
 | context without car speed + pose | 0.653 | 0.654 | 0.646 |

@@ -2,7 +2,7 @@
 """Is "scene context wins" partly the human driver's reaction leaking into the input?
 
 The factorial (scripts/factorial_cv.py) found context alone matches or beats every arm with
-pose in it. But three of the 21 context channels describe the ego car, not the pedestrian:
+pose in it. But three of the 23 context channels describe the ego car, not the pedestrian:
 ego_speed, ego_accel and inv_ttc (box height x ego speed). JAAD was filmed by a human
 driver who slows down for people about to cross, so those channels can carry the answer
 through the driver's reaction. On a self-driving car that is circular: the car's own braking
@@ -10,7 +10,7 @@ would be the evidence that it should brake.
 
 Arms, all without the gesture head, on the same video folds and seeds:
 
-    context           all 21 context channels, pose zeroed (the factorial's winner)
+    context           all 23 context channels, pose zeroed (the factorial's winner)
     context-ego       the three ego channels zeroed
     ego_only          only the three ego channels, everything else zeroed
     context-ego+pose  pedestrian-side context plus pose

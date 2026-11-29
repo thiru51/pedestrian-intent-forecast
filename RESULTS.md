@@ -1,9 +1,53 @@
 # Results
 
-Run 3 September 2026. Every number here comes from `artifacts/ablation.json` and
-`results/ablation_carla.log`, produced by `scripts/run_ablation.py`. Nothing is estimated.
+Sections are in order of when they were run, newest first. Each names the script and
+artifact its numbers come from. Nothing is estimated.
 
-## Read this first
+## Current conclusions (cross-validated, 16 and 30 Nov 2026)
+
+These supersede the single-split headlines further down. Real pedestrians (JAAD), 7,060
+windows from 143 videos, 5 folds split by video, all arms paired on the same folds and seeds.
+
+**Which input carries the signal** (`scripts/factorial_cv.py`, `artifacts/factorial_cv_jaad.json`,
+10 seeds per fold, 200 models):
+
+| arm | AP | AUC |
+|---|---|---|
+| pose_only | 0.640 | 0.627 |
+| **context** | **0.685** | **0.668** |
+| context+pose | 0.651 | 0.652 |
+| full (context + pose + gesture head) | 0.654 | 0.656 |
+
+| comparison | mean dAP | folds where it helps | fold-bootstrap 95% |
+|---|---|---|---|
+| does pose add to context? | -0.033 | 2 of 5 | -0.098 to +0.041 |
+| does the gesture head add? | +0.002 | 2 of 5 | -0.013 to +0.020 |
+| full vs pose only | +0.014 | 2 of 5 | -0.052 to +0.080 |
+
+**Is context a shortcut through the driver's reaction?** (`scripts/ego_leak_cv.py`,
+`artifacts/ego_leak_cv_jaad.json`, 5 seeds per fold, 125 models). The ego channels are
+`ego_speed`, `ego_accel` and `inv_ttc`. "Cruising" = the 20% of windows where the ego car
+was never stopped or decelerating in the 16 observed frames.
+
+| arm | AP | AUC | AP cruising |
+|---|---|---|---|
+| context | 0.693 | 0.674 | 0.678 |
+| context without ego channels | 0.689 | 0.664 | 0.679 |
+| ego channels only | 0.535 | 0.511 | 0.588 |
+| context without ego + pose | 0.653 | 0.654 | 0.646 |
+| pose_only | 0.634 | 0.625 | 0.627 |
+
+Ego channels add +0.004 AP (95% -0.020 to +0.031) and score AUC 0.51 on their own: no
+leak on JAAD. JAAD's ego speed is a five-value categorical proxy; PIE's real OBD speed is
+known to be leaned on (PIP-Net, CAPFI), so the check is still needed there.
+
+**What this means for the sections below:** the "+0.25 AP for fusion" headline holds on
+JAAD's official split only, where pose_only is a coin flip (AUC 0.52); the gesture-head
+null stands; the CARLA occlusion claim does not reproduce on real data.
+
+---
+
+## Read this first (3 September 2026 onward, single splits)
 
 **The CARLA sections below are numbers on simulated pedestrians.** The labels are exact, which is the whole
 point of using a simulator, but the people are not real: they walk on a navmesh, they are
@@ -12,7 +56,7 @@ a measurement of the pipeline on synthetic video with ground-truth labels. It is
 accuracy on real pedestrians and must never be quoted as one. The real-pedestrian run
 (`--source jaad` with a pose cache) has since been done: it is the next section.
 
-## Real pedestrians, with pose: the headline result
+## Real pedestrians, with pose: JAAD's official split (superseded by the CV above)
 
 The clips were downloaded (2.9 GB) and MediaPipe run over every annotated pedestrian
 box: **686 tracks, 132,700 pedestrian-frames**, cached in `data/pose_jaad.npz`. So the
@@ -166,7 +210,7 @@ The split is by episode, not by window. Windows drawn from the same episode over
 time and share frames; splitting by window would leak them across train and validation and
 inflate every number below. `build_carla` asserts the episode sets do not intersect.
 
-## The headline
+## CARLA: the headline (synthetic pedestrians)
 
 | arm | params | AP | AUC | precision | recall | F1 | miss rate |
 |---|---|---|---|---|---|---|---|
@@ -226,10 +270,10 @@ ablation from a fresh clone therefore means re-collecting; reading the result do
 
 ## Honest limits
 
-**Synthetic, and the gesture head is untested.** CARLA supplies no gesture annotations, so
-those label groups are masked during training on this data. The fusion arm's advantage here
-comes from scene context and the extra capacity, not from gesture recognition. The gesture
-half of the architecture has still never been evaluated against a real label.
+**Synthetic, and the gesture head is untested here.** CARLA supplies no gesture annotations,
+so those label groups are masked during training on this data. The fusion arm's advantage
+here comes from scene context and the extra capacity, not from gesture recognition. (The
+gesture head was later tested on real JAAD labels with pose present: no measurable effect.)
 
 **One simulator, one town.** All 222 episodes are Town10HD_Opt with the same camera
 intrinsics and four scripted scenario types. Generalisation across towns, weather, and
@@ -238,16 +282,17 @@ camera setups is unmeasured.
 **50 validation episodes is a small held-out set.** The per-seed spread is tight and the
 arms are cleanly separated, but the third decimal place should not be leaned on.
 
-**The real-data number is partial.** There is now a JAAD result (see the section at the
-top): AP 0.634 on real pedestrians, by-video split. But it runs without pose, because
-the clips are a separate 2.9 GB download that has not been made. The full
-pose-plus-gesture-plus-context architecture has still never been evaluated on real
-data, and the gesture head has still never been tested with its pose input present.
+**Real data has since been run in full** (sections at the top): pose, gesture and context on
+JAAD, then cross-validated. Two CARLA conclusions did not carry over: the occlusion
+advantage, and fusion beating context alone.
 
 ## Summary
 
 On synthetic CARLA data with ground-truth labels, fusing pose with gesture and scene
 context predicts crossing intent 2.25 s ahead at AP 0.943 against 0.830 for pose alone, and
-the advantage is 2.5x larger when the pedestrian is occluded -- 0.209 AP against 0.083. The
-occlusion result is the one worth keeping: it is the case the architecture was designed
-for, it is the case a planner most needs, and it is now measured rather than argued.
+the advantage is 2.5x larger when the pedestrian is occluded -- 0.209 AP against 0.083.
+
+That occlusion result was the one this section originally said was worth keeping. It did
+not survive real data: on JAAD the occluded gain is 0.8x the clear gain, inside the noise.
+On real pedestrians, under cross-validation, scene context alone is the strongest input and
+pose and the gesture head add nothing measurable (see Current conclusions at the top).

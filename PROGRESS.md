@@ -1,5 +1,10 @@
 # Progress
 
+> **Dated note (3 Sep 2026).** This file describes the project as of that date and is kept for
+> history. Several conclusions in it were later revised on real data. For current results
+> read [README.md](README.md) (Results at a glance), [RESULTS.md](RESULTS.md) and
+> [STORY.md](STORY.md).
+
 **Summary: the pipeline is trained and measured on CARLA data.** 222 episodes collected,
 pose cached with MediaPipe, and the fused-vs-pose-only ablation run with 3 seeds per arm,
 split by episode.
