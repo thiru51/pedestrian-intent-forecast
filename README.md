@@ -15,24 +15,64 @@ check.
 
 ---
 
+## Demo
+
+![The model warns while the pedestrian is still half-hidden behind a parked car](media/demo_occluded.gif)
+
+**What you are looking at.** The view from the self-driving car's front camera in the
+CARLA simulator, driving at about 18 km/h. A pedestrian is about to step out from behind
+the parked red car on the right, the classic "appears from nowhere" accident. On every
+frame the model has watched the last 0.8 s of that person and answers one question:
+**will they be in the road 1.5 s from now?**
+
+- **The box** is the pedestrian. Its colour is the model's answer: green = staying on the
+  pavement, red = about to cross. "partly hidden" means the parked car blocks part of them.
+- **The bar** (bottom left) is the same answer as a probability, 0 to 1.
+- **The dots** in front of the person are where the model expects them to be over the
+  next 0.75 s.
+- **"STEPPED INTO ROAD"** appears at the moment the pedestrian actually leaves the kerb
+  (ground truth from the simulator).
+
+In this clip the probability reaches 0.98 while the person is still half-hidden, and the
+warning comes **1.25 s before they step into the road**. Across the seven recorded clips,
+all four crossers were flagged 1.25 to 1.65 s early; one of the two people who never
+crossed was a false alarm.
+
+[Full 22-second highlights (MP4)](media/carla_highlights.mp4): steps out from behind a
+parked car, walks straight across, waits at the kerb, walks along the pavement.
+
+These are **illustrations, not measurements**: the model was trained on 222 scripted CARLA
+episodes and shown 7 new ones. The numbers that count are the real-pedestrian results
+below. Recorded with `scripts/collect_carla.py`, drawn with
+`scripts/render_carla_video.py`.
+
+---
+
 ## Results at a glance (updated 30 Nov 2026)
 
-On **real pedestrians** (JAAD, 7,060 windows from 143 videos, MediaPipe pose over 686
-tracks), under **5-fold cross-validation split by video**:
+On **real pedestrians** (JAAD, 7,060 windows from 143 videos, 686 tracks), under
+**5-fold cross-validation split by video**, with two different pose estimators:
 
-| Model | AP | AUC |
-| --- | --- | --- |
-| pose only | 0.640 | 0.627 |
-| **scene context only** | **0.685** | **0.668** |
-| context + pose | 0.651 | 0.652 |
-| context + pose + gesture head (the full model) | 0.654 | 0.656 |
+| Model | AP, MediaPipe pose | AP, RTMPose | AUC, MediaPipe pose | AUC, RTMPose |
+| --- | --- | --- | --- | --- |
+| pose only | 0.640 | **0.677** | 0.627 | **0.697** |
+| scene context only | 0.685 | 0.685 | 0.668 | 0.668 |
+| context + pose | 0.651 | 0.690 | 0.652 | 0.687 |
+| context + pose + gesture head (the full model) | 0.654 | **0.701** | 0.656 | **0.701** |
 
-(10 seeds x 5 folds = 200 trained models, `scripts/factorial_cv.py`. The share of
-crossers is 0.52, which is what a model that guesses would score on AP.)
+(10 seeds x 5 folds = 200 trained models per pose estimator, `scripts/factorial_cv.py`.
+The share of crossers is 0.52, which is what a model that guesses would score on AP.
+Context ignores pose, so its row is identical in both runs.)
 
-1. **Scene context carries the prediction.** Where the pedestrian stands, how far they
-   are from the car's path and how their box moves. Adding pose never helped by a
-   measurable amount (-0.033 AP, helps in 2 of 5 folds); the gesture head adds +0.002.
+0. **The pose estimator mattered.** MediaPipe, built for one large person close to the
+   camera, returned no skeleton on 38% of these dashcam pedestrians; RTMPose (`--backend
+   rtmpose`) misses 0.1%. With it, pose alone matches context alone, and the full model
+   is the best arm.
+1. **Scene context carries the prediction, and pose does not add to it.** Where the
+   pedestrian stands, how far they are from the car's path and how their box moves.
+   Even with RTMPose, adding pose to context gives +0.005 AP (95% range -0.061 to
+   +0.072), and the gesture head +0.011: both inside the noise. Pose and context look
+   like two routes to the same information rather than complementary ones.
 2. **It is not a shortcut through the driver's braking.** Three context channels
    describe the ego car (speed, acceleration, inverse time-to-contact), and a human
    driver slows for people about to cross. Removing them changes AP by +0.004, and the
@@ -42,9 +82,9 @@ crossers is 0.52, which is what a model that guesses would score on AP.)
    0.52); across five splits the gap is +0.014. And CARLA's "fusion helps 2.5x more on
    occluded pedestrians" is 0.8x on real video. Both are kept in [RESULTS.md](RESULTS.md)
    with the dataset attached.
-4. **Honest limit.** MediaPipe pose on small, partly hidden dashcam pedestrians is noisy.
-   "Pose adds nothing" is a statement about this pose pipeline on JAAD, not about body
-   language in general.
+4. **Honest limit.** One dataset (JAAD, 143 videos), annotated boxes rather than a live
+   detector and tracker, and a 16-frame window. "Pose does not add to context" is a
+   statement about this setup, not about body language in general.
 
 The plain-language version of the whole story is in [STORY.md](STORY.md).
 
