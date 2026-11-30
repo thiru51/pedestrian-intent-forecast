@@ -1,0 +1,64 @@
+device=cuda:0 (NVIDIA GeForce RTX 4080 Laptop GPU), sm_89, 11.6 GiB total / 9.7 GiB free, bf16=True, amp=bfloat16, tf32=True
+data: jaad 7060 windows from 143 videos, positive rate 0.523; 5 folds by video, 10 seeds, 30 epochs
+
+fold 0 seed 0  pose_only 0.729  context 0.666  context+pose 0.768  full 0.736  (24s)
+fold 0 seed 1  pose_only 0.742  context 0.669  context+pose 0.767  full 0.727  (46s)
+fold 0 seed 2  pose_only 0.741  context 0.691  context+pose 0.767  full 0.756  (68s)
+fold 0 seed 3  pose_only 0.715  context 0.703  context+pose 0.744  full 0.797  (91s)
+fold 0 seed 4  pose_only 0.700  context 0.658  context+pose 0.779  full 0.759  (114s)
+fold 0 seed 5  pose_only 0.738  context 0.659  context+pose 0.767  full 0.758  (137s)
+fold 0 seed 6  pose_only 0.719  context 0.636  context+pose 0.734  full 0.733  (161s)
+fold 0 seed 7  pose_only 0.736  context 0.676  context+pose 0.741  full 0.779  (206s)
+fold 0 seed 8  pose_only 0.730  context 0.651  context+pose 0.744  full 0.747  (246s)
+fold 0 seed 9  pose_only 0.725  context 0.673  context+pose 0.750  full 0.721  (287s)
+fold 1 seed 0  pose_only 0.594  context 0.409  context+pose 0.555  full 0.481  (331s)
+fold 1 seed 1  pose_only 0.560  context 0.467  context+pose 0.519  full 0.584  (374s)
+fold 1 seed 2  pose_only 0.570  context 0.414  context+pose 0.514  full 0.609  (417s)
+fold 1 seed 3  pose_only 0.632  context 0.480  context+pose 0.562  full 0.578  (461s)
+fold 1 seed 4  pose_only 0.549  context 0.399  context+pose 0.530  full 0.610  (511s)
+fold 1 seed 5  pose_only 0.578  context 0.397  context+pose 0.524  full 0.607  (556s)
+fold 1 seed 6  pose_only 0.611  context 0.393  context+pose 0.553  full 0.564  (611s)
+fold 1 seed 7  pose_only 0.604  context 0.414  context+pose 0.510  full 0.550  (660s)
+fold 1 seed 8  pose_only 0.611  context 0.400  context+pose 0.493  full 0.514  (703s)
+fold 1 seed 9  pose_only 0.576  context 0.417  context+pose 0.503  full 0.553  (745s)
+fold 2 seed 0  pose_only 0.707  context 0.795  context+pose 0.771  full 0.800  (788s)
+fold 2 seed 1  pose_only 0.719  context 0.733  context+pose 0.717  full 0.759  (830s)
+fold 2 seed 2  pose_only 0.756  context 0.761  context+pose 0.752  full 0.791  (872s)
+fold 2 seed 3  pose_only 0.717  context 0.776  context+pose 0.708  full 0.704  (913s)
+fold 2 seed 4  pose_only 0.714  context 0.811  context+pose 0.671  full 0.776  (954s)
+fold 2 seed 5  pose_only 0.734  context 0.785  context+pose 0.650  full 0.673  (996s)
+fold 2 seed 6  pose_only 0.714  context 0.782  context+pose 0.757  full 0.771  (1037s)
+fold 2 seed 7  pose_only 0.694  context 0.721  context+pose 0.640  full 0.753  (1080s)
+fold 2 seed 8  pose_only 0.709  context 0.736  context+pose 0.749  full 0.671  (1121s)
+fold 2 seed 9  pose_only 0.720  context 0.809  context+pose 0.776  full 0.820  (1163s)
+fold 3 seed 0  pose_only 0.720  context 0.870  context+pose 0.786  full 0.771  (1206s)
+fold 3 seed 1  pose_only 0.694  context 0.865  context+pose 0.793  full 0.784  (1249s)
+fold 3 seed 2  pose_only 0.695  context 0.832  context+pose 0.745  full 0.817  (1292s)
+fold 3 seed 3  pose_only 0.678  context 0.840  context+pose 0.751  full 0.785  (1335s)
+fold 3 seed 4  pose_only 0.713  context 0.809  context+pose 0.800  full 0.738  (1378s)
+fold 3 seed 5  pose_only 0.703  context 0.773  context+pose 0.835  full 0.783  (1421s)
+fold 3 seed 6  pose_only 0.680  context 0.837  context+pose 0.813  full 0.804  (1465s)
+fold 3 seed 7  pose_only 0.683  context 0.808  context+pose 0.816  full 0.804  (1508s)
+fold 3 seed 8  pose_only 0.711  context 0.844  context+pose 0.784  full 0.752  (1551s)
+fold 3 seed 9  pose_only 0.711  context 0.842  context+pose 0.824  full 0.791  (1595s)
+fold 4 seed 0  pose_only 0.652  context 0.735  context+pose 0.674  full 0.680  (1639s)
+fold 4 seed 1  pose_only 0.697  context 0.714  context+pose 0.645  full 0.573  (1683s)
+fold 4 seed 2  pose_only 0.662  context 0.737  context+pose 0.652  full 0.682  (1726s)
+fold 4 seed 3  pose_only 0.616  context 0.731  context+pose 0.661  full 0.602  (1769s)
+fold 4 seed 4  pose_only 0.675  context 0.763  context+pose 0.643  full 0.618  (1813s)
+fold 4 seed 5  pose_only 0.678  context 0.730  context+pose 0.670  full 0.656  (1856s)
+fold 4 seed 6  pose_only 0.669  context 0.688  context+pose 0.606  full 0.656  (1899s)
+fold 4 seed 7  pose_only 0.664  context 0.774  context+pose 0.608  full 0.683  (1942s)
+fold 4 seed 8  pose_only 0.566  context 0.699  context+pose 0.687  full 0.682  (1985s)
+fold 4 seed 9  pose_only 0.660  context 0.766  context+pose 0.674  full 0.686  (2028s)
+
+arm                 AP     AUC  AP occl  AP clear
+pose_only       0.6774  0.6965   0.5963    0.7122
+context         0.6847  0.6681   0.6080    0.7138
+context+pose    0.6897  0.6874   0.5960    0.7212
+full            0.7006  0.7013   0.6001    0.7365
+context+pose - context       dAP +0.0050  folds+ 2/5  95% CI [-0.0607, +0.0716]
+full - context+pose          dAP +0.0109  folds+ 2/5  95% CI [-0.0068, +0.0288]
+full - pose_only             dAP +0.0232  folds+ 3/5  95% CI [-0.0054, +0.0548]
+
+wrote artifacts/factorial_cv_jaad_rtm.json

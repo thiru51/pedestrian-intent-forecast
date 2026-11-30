@@ -309,6 +309,91 @@ class PoseExtractor:
             self._pose = None
 
 
+class RTMPoseExtractor:
+    """RTMPose-m (Jiang et al., 2023) behind the same PoseFrame interface.
+
+    Top-down like HRNet, so it uses the box we already have, but about as
+    accurate at a fraction of the cost. The ONNX export used here is
+    OpenMMLab's body7 model (trained on seven pose datasets, 17 COCO joints),
+    run with onnxruntime, so it needs no PyTorch or MMPose install.
+
+    Unlike MediaPipe it always returns a skeleton: there is no "nothing found",
+    only low joint scores. Those scores are SimCC peak values, roughly in [0, 1],
+    and are clipped to that range so the confidence channel keeps its scale.
+    """
+
+    DEFAULT_MODEL = "data/rtmpose-m_body7_256x192.onnx"
+    INPUT_W, INPUT_H = 192, 256
+    PADDING = 1.25
+    SPLIT_RATIO = 2.0
+    MEAN = np.array([123.675, 116.28, 103.53], dtype=np.float32)
+    STD = np.array([58.395, 57.12, 57.375], dtype=np.float32)
+
+    def __init__(self, model_path: str | None = None, threads: int = 2):
+        self.model_path = model_path or self.DEFAULT_MODEL
+        self.threads = threads
+        self._session = None
+
+    def _ensure(self):
+        if self._session is None:
+            import onnxruntime as ort
+
+            opts = ort.SessionOptions()
+            opts.intra_op_num_threads = self.threads
+            opts.inter_op_num_threads = 1
+            self._session = ort.InferenceSession(
+                self.model_path, opts, providers=["CPUExecutionProvider"]
+            )
+        return self._session
+
+    def __call__(self, crop: np.ndarray) -> PoseFrame | None:
+        """crop is the RGB pedestrian patch. The whole patch is the box: it is
+        widened to the model's 3:4 aspect, padded by 1.25 as RTMPose was
+        trained, and warped to 192 x 256 with a scale-and-shift only, so the
+        inverse back to crop pixels is exact."""
+        import cv2
+
+        session = self._ensure()
+        h, w = crop.shape[:2]
+        bw, bh = float(w), float(h)
+        aspect = self.INPUT_W / self.INPUT_H
+        if bw > bh * aspect:
+            bh = bw / aspect
+        else:
+            bw = bh * aspect
+        bw, bh = bw * self.PADDING, bh * self.PADDING
+        s = self.INPUT_W / bw  # == INPUT_H / bh
+        cx, cy = w / 2.0, h / 2.0
+        m = np.array(
+            [[s, 0.0, self.INPUT_W / 2.0 - s * cx], [0.0, s, self.INPUT_H / 2.0 - s * cy]],
+            dtype=np.float32,
+        )
+        warped = cv2.warpAffine(crop, m, (self.INPUT_W, self.INPUT_H), flags=cv2.INTER_LINEAR)
+        x = ((warped.astype(np.float32) - self.MEAN) / self.STD).transpose(2, 0, 1)[None]
+        simcc_x, simcc_y = session.run(None, {"input": x})
+        sx, sy = simcc_x[0], simcc_y[0]  # (17, 384), (17, 512)
+        px = sx.argmax(axis=1) / self.SPLIT_RATIO
+        py = sy.argmax(axis=1) / self.SPLIT_RATIO
+        score = np.minimum(sx.max(axis=1), sy.max(axis=1))
+        # model input pixels -> crop pixels -> crop-normalised
+        xy = np.stack(
+            [(px - m[0, 2]) / s / w, (py - m[1, 2]) / s / h], axis=1
+        ).astype(np.float32)
+        return PoseFrame(xy=xy, confidence=np.clip(score, 0.0, 1.0))
+
+    def close(self) -> None:
+        self._session = None
+
+
+def make_extractor(backend: str, complexity: int = 1, model_path: str | None = None):
+    """'mediapipe' (the original prototyping choice) or 'rtmpose'."""
+    if backend == "rtmpose":
+        return RTMPoseExtractor(model_path=model_path)
+    if backend == "mediapipe":
+        return PoseExtractor(model_complexity=complexity, model_path=model_path)
+    raise ValueError(f"unknown pose backend '{backend}'")
+
+
 def empty_pose() -> PoseFrame:
     """What to feed the model for a frame where the estimator found nothing.
     Zero confidence everywhere is a real signal, not padding, so the model can

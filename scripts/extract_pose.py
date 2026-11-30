@@ -49,7 +49,7 @@ import numpy as np
 from pif.data.carla import CARLARecordings
 from pif.data.jaad import JAADAnnotations
 from pif.data.pie import PIEAnnotations
-from pif.features.pose import POSE_DIM, PoseExtractor, empty_pose, encode_pose
+from pif.features.pose import POSE_DIM, empty_pose, encode_pose, make_extractor
 
 
 def clip_path(clips_root: Path, dataset: str, video_id: str) -> Path:
@@ -96,7 +96,7 @@ def _wanted_boxes(tracks):
 
 
 def extract_carla(
-    root: str, video_id: str, complexity: int, model_path: str = ""
+    root: str, video_id: str, complexity: int, model_path: str = "", backend: str = "mediapipe"
 ) -> dict[str, np.ndarray]:
     """One CARLA episode. Frames come from the .npz the collector wrote."""
     db = CARLARecordings(root)
@@ -115,9 +115,7 @@ def extract_carla(
         t.ped_id: np.zeros((len(t.frames), POSE_DIM), dtype=np.float32) for t in tracks
     }
     wanted = _wanted_boxes(tracks)
-    extractor = PoseExtractor(
-        model_complexity=complexity, model_path=model_path or None
-    )
+    extractor = make_extractor(backend, complexity, model_path or None)
     empty = encode_pose(empty_pose())
     try:
         with np.load(path) as z:
@@ -137,6 +135,7 @@ def extract_video(
     video_id: str,
     complexity: int,
     model_path: str = "",
+    backend: str = "mediapipe",
 ) -> dict[str, np.ndarray]:
     """One video, one process. Returns {"<video>|<ped>": (T, POSE_DIM)}."""
     import cv2  # imported here so the module stays importable without opencv
@@ -156,9 +155,7 @@ def extract_video(
     }
     wanted = _wanted_boxes(tracks)
 
-    extractor = PoseExtractor(
-        model_complexity=complexity, model_path=model_path or None
-    )
+    extractor = make_extractor(backend, complexity, model_path or None)
     empty = encode_pose(empty_pose())
 
     cap = cv2.VideoCapture(str(path))
@@ -207,6 +204,11 @@ def main() -> int:
         "Defaults to data/pose_landmarker.task; see scripts/fetch_pose_model.sh",
     )
     parser.add_argument(
+        "--backend", default="mediapipe", choices=("mediapipe", "rtmpose"),
+        help="pose estimator. rtmpose reads --pose-model as an RTMPose ONNX file, "
+        "default data/rtmpose-m_body7_256x192.onnx",
+    )
+    parser.add_argument(
         "--append",
         default="",
         help="merge into this existing cache before writing. Lets a long CARLA "
@@ -251,7 +253,7 @@ def main() -> int:
     def submit(pool, vid):
         if args.dataset == "carla":
             return pool.submit(
-                extract_carla, root, vid, args.complexity, args.pose_model
+                extract_carla, root, vid, args.complexity, args.pose_model, args.backend
             )
         return pool.submit(
             extract_video,
@@ -261,13 +263,14 @@ def main() -> int:
             vid,
             args.complexity,
             args.pose_model,
+            args.backend,
         )
 
     def run_one(vid):
         if args.dataset == "carla":
-            return extract_carla(root, vid, args.complexity, args.pose_model)
+            return extract_carla(root, vid, args.complexity, args.pose_model, args.backend)
         return extract_video(
-            args.dataset, root, args.clips, vid, args.complexity, args.pose_model
+            args.dataset, root, args.clips, vid, args.complexity, args.pose_model, args.backend
         )
 
     if args.workers > 1:

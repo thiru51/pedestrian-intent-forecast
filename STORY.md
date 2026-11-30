@@ -144,12 +144,52 @@ in the 16 frames watched, i.e. before any visible driver reaction.)
   up). PIE has real speedometer data, and published work (PIP-Net, CAPFI) finds models do
   lean on it there, so the check still matters for PIE or a real car.
 
+### Was it the pose estimator? RTMPose instead of MediaPipe (30 Nov)
+
+MediaPipe was built for one large person close to the camera (fitness videos). On JAAD's
+dashcam pedestrians (median box 190 px tall, 20% under 100 px) it returned **no skeleton at
+all on 38.2% of pedestrian-frames**. RTMPose-m (OpenMMLab, top-down, uses the box we already
+have, 16 ms per crop on CPU via onnxruntime) returns one on all but 0.1% (boxes too small to
+try). Same 5 folds, same 10 seeds, same 200-model factorial, only the pose cache changed
+(`data/pose_jaad_rtm.npz`, `--backend rtmpose`):
+
+| arm | AP MediaPipe | AP RTMPose | AUC MediaPipe | AUC RTMPose |
+|---|---|---|---|---|
+| pose only | 0.640 | **0.677** | 0.627 | **0.697** |
+| context (pose zeroed) | 0.685 | 0.685 | 0.668 | 0.668 |
+| context + pose | 0.651 | 0.690 | 0.652 | 0.687 |
+| full | 0.654 | **0.701** | 0.656 | **0.701** |
+
+| comparison | MediaPipe dAP | RTMPose dAP | RTMPose 95% range over folds |
+|---|---|---|---|
+| does pose add to context? | -0.033 | +0.005 | -0.061 to +0.072 |
+| does the gesture head add? | +0.002 | +0.011 | -0.007 to +0.029 |
+| full vs pose only | +0.014 | +0.023 | -0.005 to +0.055 |
+
+- **The pose estimator was the problem.** Pose alone goes from AUC 0.63 to 0.70, now on a
+  par with context alone, and pose no longer drags the combined model down.
+- **The full model is now the best arm** (AP 0.701, AUC 0.701), but its gain over context
+  alone (+0.016) is still inside the fold noise. Pose and context look like two routes to
+  the same information (where the person is heading), not complementary ones.
+- On the hardest fold (fold 1), where context alone falls to AP ~0.40, RTMPose pose holds
+  ~0.55-0.61: pose is the more robust input when context fails.
+- The "context row" is identical between runs, as it must be (pose is zeroed there). A
+  free check that nothing else changed.
+
+### CARLA videos for slides (30 Nov)
+
+`scripts/render_carla_video.py` draws the model's live P(crossing within 1.5 s), its
+predicted path, and the ground-truth "stepped into road" moment onto freshly recorded
+CARLA episodes (`data/carla_video`, 7 episodes, model trained on `data/carla_run`).
+Warnings fired 1.25-1.65 s before stepping in for all four crossers; one of two
+non-crossers was a false alarm. Illustration only, not a measurement.
+
 ---
 
 ## Future
 
-1. **Better pose, then re-test.** Run a stronger pose model (or filter out tiny boxes where
-   MediaPipe fails) and check whether pose starts to add over context.
+1. ~~**Better pose, then re-test.**~~ Done 30 Nov with RTMPose: pose now matches context
+   on its own, but still adds nothing measurable on top of it.
 2. **Look at what context is using.** Own-car speed is ruled out (30 Nov). Next: ablate
    the pedestrian-side channels (distance to road, box position, past path, occlusion).
 3. **PIE dataset** (74 GB of clips, not downloaded) for a second real-world test.
