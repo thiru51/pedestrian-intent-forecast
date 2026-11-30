@@ -1,0 +1,58 @@
+device=cuda:0 (NVIDIA GeForce RTX 4080 Laptop GPU), sm_89, 11.6 GiB total / 9.6 GiB free, bf16=True, amp=bfloat16, tf32=True
+7060 windows, 5 folds, 5 seeds, 30 epochs; behaviour change ahead in 302 of 7053 windows
+
+fold 0 seed 0  context 0.666  rtm_pose_only 0.729  rtm_full 0.735  vjepa_only 0.788  vjepa+context 0.799  vjepa_full 0.790  (41s)
+fold 0 seed 1  context 0.670  rtm_pose_only 0.741  rtm_full 0.726  vjepa_only 0.821  vjepa+context 0.763  vjepa_full 0.805  (74s)
+fold 0 seed 2  context 0.690  rtm_pose_only 0.740  rtm_full 0.755  vjepa_only 0.776  vjepa+context 0.795  vjepa_full 0.794  (108s)
+fold 0 seed 3  context 0.702  rtm_pose_only 0.714  rtm_full 0.796  vjepa_only 0.770  vjepa+context 0.829  vjepa_full 0.828  (141s)
+fold 0 seed 4  context 0.657  rtm_pose_only 0.699  rtm_full 0.757  vjepa_only 0.786  vjepa+context 0.809  vjepa_full 0.827  (175s)
+fold 1 seed 0  context 0.409  rtm_pose_only 0.593  rtm_full 0.481  vjepa_only 0.710  vjepa+context 0.696  vjepa_full 0.726  (215s)
+fold 1 seed 1  context 0.467  rtm_pose_only 0.560  rtm_full 0.585  vjepa_only 0.693  vjepa+context 0.663  vjepa_full 0.696  (247s)
+fold 1 seed 2  context 0.414  rtm_pose_only 0.570  rtm_full 0.609  vjepa_only 0.705  vjepa+context 0.654  vjepa_full 0.712  (281s)
+fold 1 seed 3  context 0.480  rtm_pose_only 0.631  rtm_full 0.578  vjepa_only 0.668  vjepa+context 0.640  vjepa_full 0.717  (314s)
+fold 1 seed 4  context 0.402  rtm_pose_only 0.548  rtm_full 0.609  vjepa_only 0.699  vjepa+context 0.798  vjepa_full 0.666  (348s)
+fold 2 seed 0  context 0.794  rtm_pose_only 0.705  rtm_full 0.794  vjepa_only 0.801  vjepa+context 0.856  vjepa_full 0.808  (388s)
+fold 2 seed 1  context 0.733  rtm_pose_only 0.718  rtm_full 0.757  vjepa_only 0.825  vjepa+context 0.783  vjepa_full 0.848  (421s)
+fold 2 seed 2  context 0.761  rtm_pose_only 0.755  rtm_full 0.787  vjepa_only 0.796  vjepa+context 0.823  vjepa_full 0.849  (456s)
+fold 2 seed 3  context 0.773  rtm_pose_only 0.716  rtm_full 0.697  vjepa_only 0.799  vjepa+context 0.811  vjepa_full 0.824  (489s)
+fold 2 seed 4  context 0.810  rtm_pose_only 0.713  rtm_full 0.774  vjepa_only 0.789  vjepa+context 0.817  vjepa_full 0.795  (523s)
+fold 3 seed 0  context 0.869  rtm_pose_only 0.719  rtm_full 0.769  vjepa_only 0.684  vjepa+context 0.711  vjepa_full 0.787  (563s)
+fold 3 seed 1  context 0.866  rtm_pose_only 0.695  rtm_full 0.782  vjepa_only 0.740  vjepa+context 0.727  vjepa_full 0.669  (597s)
+fold 3 seed 2  context 0.832  rtm_pose_only 0.694  rtm_full 0.818  vjepa_only 0.713  vjepa+context 0.702  vjepa_full 0.704  (632s)
+fold 3 seed 3  context 0.841  rtm_pose_only 0.677  rtm_full 0.784  vjepa_only 0.732  vjepa+context 0.780  vjepa_full 0.681  (666s)
+fold 3 seed 4  context 0.809  rtm_pose_only 0.713  rtm_full 0.739  vjepa_only 0.689  vjepa+context 0.716  vjepa_full 0.721  (700s)
+fold 4 seed 0  context 0.733  rtm_pose_only 0.651  rtm_full 0.680  vjepa_only 0.502  vjepa+context 0.560  vjepa_full 0.515  (741s)
+fold 4 seed 1  context 0.714  rtm_pose_only 0.696  rtm_full 0.572  vjepa_only 0.523  vjepa+context 0.567  vjepa_full 0.579  (776s)
+fold 4 seed 2  context 0.736  rtm_pose_only 0.662  rtm_full 0.681  vjepa_only 0.590  vjepa+context 0.609  vjepa_full 0.562  (811s)
+fold 4 seed 3  context 0.732  rtm_pose_only 0.616  rtm_full 0.600  vjepa_only 0.637  vjepa+context 0.624  vjepa_full 0.620  (845s)
+fold 4 seed 4  context 0.762  rtm_pose_only 0.675  rtm_full 0.617  vjepa_only 0.557  vjepa+context 0.565  vjepa_full 0.551  (878s)
+
+arm                  AP     AUC  AP cruising
+context          0.6929  0.6744       0.6774
+rtm_pose_only    0.6772  0.6977       0.7648
+rtm_full         0.6993  0.7060       0.7662
+vjepa_only       0.7118  0.7054       0.7363
+vjepa+context    0.7239  0.7345       0.7935
+vjepa_full       0.7228  0.7292       0.7703
+vjepa_only - rtm_pose_only     dAP +0.0346  folds+ 4/5  95% CI [-0.0335, +0.0909]
+vjepa+context - context        dAP +0.0310  folds+ 3/5  95% CI [-0.0978, +0.1709]
+vjepa_full - rtm_full          dAP +0.0235  folds+ 3/5  95% CI [-0.0415, +0.0902]
+vjepa_full - context           dAP +0.0299  folds+ 3/5  95% CI [-0.1103, +0.1810]
+
+gesture head, communicative group (per-frame, one-vs-rest, test folds pooled per seed):
+  rtm_full    looking at traffic   AP 0.259  AUC 0.695  (positives 0.171)
+  rtm_full    hand signal          n/a
+  rtm_full    on the phone         AP 0.048  AUC 0.355  (positives 0.068)
+  vjepa_full  looking at traffic   AP 0.422  AUC 0.793  (positives 0.171)
+  vjepa_full  hand signal          n/a
+  vjepa_full  on the phone         AP 0.095  AUC 0.598  (positives 0.068)
+
+surprise (no training):
+  fold 0: AUC crossing 0.576  AUC behaviour change in next 0.5 s 0.416
+  fold 1: AUC crossing 0.544  AUC behaviour change in next 0.5 s 0.511
+  fold 2: AUC crossing 0.632  AUC behaviour change in next 0.5 s 0.418
+  fold 3: AUC crossing 0.527  AUC behaviour change in next 0.5 s 0.425
+  fold 4: AUC crossing 0.539  AUC behaviour change in next 0.5 s 0.563
+  mean: AUC crossing 0.564  AUC change 0.466
+
+wrote artifacts/vjepa_cv_jaad_person.json

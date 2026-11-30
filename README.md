@@ -82,7 +82,12 @@ Context ignores pose, so its row is identical in both runs.)
    0.52); across five splits the gap is +0.014. And CARLA's "fusion helps 2.5x more on
    occluded pedestrians" is 0.8x on real video. Both are kept in [RESULTS.md](RESULTS.md)
    with the dataset attached.
-4. **Limits.** One dataset (JAAD, 143 videos), annotated boxes rather than a live
+4. **A video model beats the skeleton (30 Nov).** Frozen [V-JEPA 2](https://arxiv.org/abs/2506.09985)
+   (Meta, ViT-L) features in place of the RTMPose skeleton, everything else unchanged:
+   AP 0.740 alone vs 0.677, and 0.757 vs 0.699 for the full model (better in 4 of 5
+   folds, `scripts/vjepa_cv.py`, 150 models). About half the gain remains with everything
+   outside the pedestrian box blacked out. Details in [STORY.md](STORY.md).
+5. **Limits.** One dataset (JAAD, 143 videos), annotated boxes rather than a live
    detector and tracker, and a 16-frame window. "Pose does not add to context" is a
    statement about this setup, not about body language in general.
 

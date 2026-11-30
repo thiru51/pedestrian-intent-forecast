@@ -176,6 +176,49 @@ try). Same 5 folds, same 10 seeds, same 200-model factorial, only the pose cache
 - The "context row" is identical between runs, as it must be (pose is zeroed there). A
   free check that nothing else changed.
 
+### A video model instead of the skeleton: V-JEPA 2 (30 Nov)
+
+[V-JEPA 2](https://arxiv.org/abs/2506.09985) (Meta, 2025) is a video model trained
+without labels on over a million hours of video. It hides parts of a clip and learns to
+predict them as features, not pixels. Here it is used **frozen** (ViT-L,
+`facebook/vjepa2-vitl-fpc64-256`). For each 16-frame window, a square crop around the
+pedestrian (1.2x the box, so some street is visible) goes through the encoder.
+`scripts/vjepa_features.py` saves one 1024-number vector per 2 frames. `scripts/vjepa_cv.py`
+squeezes them to 59 numbers with a PCA fitted on the training folds only, and puts them
+where the skeleton used to go. Same transformer, same 5 video folds, 5 seeds, 150 models:
+
+| arm | AP | AUC | AP while car cruising |
+|---|---|---|---|
+| context | 0.693 | 0.674 | 0.677 |
+| RTMPose only | 0.677 | 0.698 | 0.765 |
+| context + RTMPose + gesture head | 0.699 | 0.706 | 0.766 |
+| **V-JEPA only** | **0.740** | **0.732** | 0.794 |
+| context + V-JEPA | 0.759 | 0.764 | 0.826 |
+| context + V-JEPA + gesture head | 0.757 | 0.758 | 0.822 |
+
+| comparison | dAP | folds better | 95% range over folds |
+|---|---|---|---|
+| V-JEPA alone vs RTMPose alone | +0.062 | 4 of 5 | +0.012 to +0.109 |
+| full model, V-JEPA vs RTMPose | +0.058 | 4 of 5 | +0.010 to +0.109 |
+| context + V-JEPA vs context | +0.066 | 3 of 5 | -0.045 to +0.189 |
+
+- **The first input to beat the skeleton outside the noise.** On the hard fold 1, where
+  context alone scores ~0.44, V-JEPA alone holds ~0.70.
+- **Not the driver braking:** the gain holds on windows where the car was cruising.
+- **Body or street?** Control run with everything outside the box blacked out
+  (`--person-only`, `artifacts/vjepa_cv_jaad_person.json`): V-JEPA alone 0.712, full model
+  0.723. About half the gain is the body, half the street around the person.
+- **Gesture head got better at "looking at traffic":** per-frame AUC 0.695 with RTMPose,
+  0.790 with V-JEPA (0.793 person-only).
+- **JAAD has no traffic hand signals to learn.** Its `hand_gesture` column is
+  `__undefined__` or `other` (431 frames) on every behaviour track, so "what the gesture
+  means" can only be scored for looking and phone use here.
+- **Surprise did not work.** The V-JEPA predictor's error on the last 8 frames, given the
+  first 8, scores AUC 0.54 for crossing and 0.48 for "starts or stops walking in the next
+  0.5 s".
+- Limits: frozen features and a PCA, no fine-tuning. ViT-L is ~300 M parameters, far too
+  big for a car as it is, so it would be a teacher for a small student.
+
 ### CARLA videos for slides (30 Nov)
 
 `scripts/render_carla_video.py` draws the model's live P(crossing within 1.5 s), its
