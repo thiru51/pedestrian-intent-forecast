@@ -2,7 +2,7 @@
 
 Predict whether a pedestrian is about to cross the road **1.5 seconds before
 they step off the kerb**, from body pose, gesture and scene context, instead of
-waiting for their trajectory to give it away. And then measure honestly which
+waiting for their trajectory to give it away. And then measure which
 of those inputs actually carries the prediction.
 
 The repository contains the full pipeline: parsers for the JAAD and PIE
@@ -82,7 +82,7 @@ Context ignores pose, so its row is identical in both runs.)
    0.52); across five splits the gap is +0.014. And CARLA's "fusion helps 2.5x more on
    occluded pedestrians" is 0.8x on real video. Both are kept in [RESULTS.md](RESULTS.md)
    with the dataset attached.
-4. **Honest limit.** One dataset (JAAD, 143 videos), annotated boxes rather than a live
+4. **Limits.** One dataset (JAAD, 143 videos), annotated boxes rather than a live
    detector and tracker, and a 16-frame window. "Pose does not add to context" is a
    statement about this setup, not about body language in general.
 
@@ -98,8 +98,8 @@ The plain-language version of the whole story is in [STORY.md](STORY.md).
 | PIE annotation parser | Verified against the real released zips (53 videos) |
 | CARLA collector and parser | Run against a live CARLA 0.9.16 server; **222 episodes** collected; parser unit-tested against a committed fixture |
 | Training on CARLA | **Done.** Fused vs pose-only, 3 seeds, split by episode |
-| Training on real JAAD video | **Done.** Clips downloaded (2.9 GB), MediaPipe pose over **686 tracks, 132,700 pedestrian-frames** |
-| Cross-validated ablations on JAAD | **Done.** Input factorial (16 Nov) and ego-speed leak test (30 Nov), above |
+| Training on real JAAD video | **Done.** Clips downloaded (2.9 GB), pose over **686 tracks, 132,700 pedestrian-frames** with MediaPipe and RTMPose |
+| Cross-validated ablations on JAAD | **Done.** Input factorial (16 Nov), ego-speed leak test and RTMPose re-run (30 Nov), above |
 | Training on real PIE video | **Not done.** PIE clips (74 GB) not downloaded |
 | ONNX export + round trip | Verified numerically, see below |
 | On-device (Jetson) latency | **Not benchmarked.** There is no physical device here |
@@ -140,15 +140,15 @@ A trajectory predictor watches where a pedestrian has been and extrapolates
 where they are going. It works, and it is late.
 
 The reason it is late is simple. A person's trajectory only says "crossing"
-once they have already started to cross. Everything before that — standing at
+once they have already started to cross. Everything before that - standing at
 the kerb, turning their shoulders towards the road, checking over their
-shoulder for traffic, shortening their stride, raising a hand at the driver —
+shoulder for traffic, shortening their stride, raising a hand at the driver -
 is invisible to a model that only sees the centre of a bounding box move. By
 the time the box moves into the road, the decision was made about a second
 ago, and the planner has spent that second doing nothing.
 
 The arithmetic matters here. A car at 50 km/h covers about 14 metres every
-second. A 1.5-second earlier warning is roughly 21 metres of extra road — the
+second. A 1.5-second earlier warning is roughly 21 metres of extra road - the
 difference between a smooth deceleration and an emergency stop. That is not a
 measured result, it is just speed times time, but it is the whole reason this
 project targets a forecast horizon rather than a detection.
@@ -159,7 +159,7 @@ So the task in this repo is deliberately defined as a forecast:
 > pedestrian crossing the ego vehicle's path at frame `t_end + 45`?
 
 45 frames at 30 fps is 1.5 seconds. The windowing code enforces two rules that
-keep this honest, and they are tested:
+keep it a real forecast, and they are tested:
 
 1. **A window may never extend past the pedestrian's crossing point.** Both
    datasets annotate the frame where the person steps into the road. Any
@@ -169,7 +169,7 @@ keep this honest, and they are tested:
    label past the end of the annotation.
 
 There is also a test that asserts at least one window is labelled positive
-while ending *before* the crossing has begun — otherwise the "forecast" would
+while ending *before* the crossing has begun - otherwise the "forecast" would
 be a relabelled detection.
 
 ---
@@ -197,7 +197,7 @@ not their file layout.
 
 `src/pif/data/schema.py` defines dataset-neutral containers. Both parsers fill
 in the same structures, so nothing downstream needs to know which dataset it
-got. PIE's XML is read straight out of the zips — unpacked it is a few hundred
+got. PIE's XML is read straight out of the zips - unpacked it is a few hundred
 megabytes for something that gets streamed through once.
 
 ### 2. Pose features
@@ -212,7 +212,7 @@ Two decisions worth knowing about:
 - Joint coordinates are normalised into the pedestrian's bounding box and then
   re-centred on the hip. A person 20 pixels tall at the end of the street and
   one 400 pixels tall at the kerb produce comparable vectors, and *where* they
-  are in the box does not leak into the pose branch — that is the context
+  are in the box does not leak into the pose branch - that is the context
   branch's job.
 - COCO-17 is the interchange format. The default estimator is MediaPipe Pose
   (BlazePose, 33 landmarks, a strict superset of COCO's 17, CPU-real-time). The
@@ -222,9 +222,9 @@ Two decisions worth knowing about:
   wants a GPU. Because everything is normalised into the same joint order,
   swapping means replacing `PoseExtractor` and nothing else.
 
-### 3. Scene-context features — and why pose alone is not enough
+### 3. Scene-context features - and why pose alone is not enough
 
-This is the core argument of the project, so it is worth stating flatly:
+This is the core argument of the project:
 
 > A person standing still at the edge of the road, body squared up to traffic,
 > looks *identical in pose space* to a person standing still at a bus stop.
@@ -239,23 +239,23 @@ what the light is doing, how fast the ego vehicle is closing.
 from annotations alone (no video needed). The three that carry most of the
 weight:
 
-- **crosswalk proxy** — PIE boxes crosswalks explicitly; JAAD gives a per-frame
+- **crosswalk proxy** - PIE boxes crosswalks explicitly; JAAD gives a per-frame
   scene flag. Both fold into one channel, plus a second "there is a boxed
   crosswalk right at their feet" channel for PIE.
-- **curb distance** — no dataset labels the kerb, so it is estimated from an
+- **curb distance** - no dataset labels the kerb, so it is estimated from an
   ego-lane corridor: a wedge in image space, about one lane wide at the bottom
   of the frame and narrowing towards the horizon. The feature is how far the
   pedestrian's feet are from the edge of that wedge, measured in their own box
   widths. Crossing means that number goes to zero. There is a test that walks a
   synthetic pedestrian towards the lane and asserts the feature falls.
-- **ego proximity** — box height over image height is a monotone stand-in for
+- **ego proximity** - box height over image height is a monotone stand-in for
   1/distance under a fixed focal length, so height times ego speed is a usable
   inverse time-to-contact.
 
 Measured since: on JAAD this branch alone matches or beats every model that adds pose
 (see Results at a glance), and the three ego-car channels are not what makes it work.
 
-### 4. Gesture taxonomy — borrowed, not invented
+### 4. Gesture taxonomy - borrowed, not invented
 
 The label set in `src/pif/taxonomy.py` is modelled on the hierarchy from
 **TITAN** (Malla, Dariush & Choi, CVPR 2020), which splits pedestrian labels
@@ -276,7 +276,7 @@ neither JAAD nor PIE annotates it):
 Concatenated that is a 16-wide logit vector. `src/pif/features/gesture.py` is
 the annotation-side adapter: it reads the raw behaviour strings and emits class
 ids per group per frame. Groups a dataset does not annotate are emitted as
-`-1` and the loss **ignores** them rather than training them towards a default
+`-1` and the loss **ignores** them rather than training them towards a default -
 — otherwise the transportive head would just learn the constant `NONE`. On real
 JAAD, `transportive` comes only from the appearance file, which covers the
 high-visibility subset; on PIE it is unsupervised everywhere.
@@ -296,7 +296,7 @@ about, and this repo has to export cleanly; and at T=16 the attention is a
 widths and the norm placement.
 
 Defaults: `d_model=128`, 3 layers, 4 heads, MLP ratio 2.0, dropout 0.1.
-Positional information is a learned per-step table, not sinusoids — T is fixed
+Positional information is a learned per-step table, not sinusoids - T is fixed
 at 16 and the steps are 33 ms apart, so there is no length generalisation to
 preserve. Pooling over time is learned (a softmax over a per-step score), which
 stays a plain matmul for ONNX.
@@ -314,7 +314,7 @@ A GRU over the recent box track, conditioned on the intent branch by
 initialising its hidden state from the window summary. The conditioning is the
 whole reason the two heads share a model: where a pedestrian will be in half a
 second depends on whether they are about to step off the kerb, and a
-motion-only predictor cannot know that until the motion has already changed —
+motion-only predictor cannot know that until the motion has already changed -
 the same one-second-late problem the intent branch exists to fix. It regresses
 15 future centre *displacements* (0.5 s), masked where the track runs out.
 
@@ -433,7 +433,7 @@ kept apart:
 They exist separately because the `carla` package cannot be installed into the
 pixi environment. The reason is worth knowing before you spend an afternoon on
 it. A python wheel for Linux carries a *manylinux* tag, which is a promise
-about the oldest glibc it will run against — glibc is the C library every Linux
+about the oldest glibc it will run against - glibc is the C library every Linux
 program links to, and `manylinux_2_31` means "needs glibc 2.31 or newer". The
 CARLA 0.9.16 wheel is tagged `manylinux_2_31`. The conda-forge python that pixi
 installs declares itself compatible with `manylinux_2_28` and no higher, so pip
@@ -447,7 +447,7 @@ So: `pip install carla` into the pixi environment will fail, and forcing it
 past the check is not worth the risk of a mismatched runtime.
 
 **The two halves never share a process.** `collect_carla.py` imports `carla`
-and numpy and nothing else — no torch, no mediapipe, no `pif`. It writes files.
+and numpy and nothing else - no torch, no mediapipe, no `pif`. It writes files.
 Everything on the training side reads those files. That is the entire
 interface, and it is why the split costs nothing.
 
@@ -459,7 +459,7 @@ python3 -m venv .venv-carla
 .venv-carla/bin/python -c "import carla; print('ok')"
 ```
 
-### Path A — pixi (recommended, exact versions)
+### Path A - pixi (recommended, exact versions)
 
 [pixi](https://pixi.sh) reads `pixi.toml` and `pixi.lock` and builds a fully
 pinned environment. This is the path the lock file guarantees.
@@ -493,7 +493,7 @@ pixi run python scripts/check_gpu.py
 pixi run python -m scripts.parse_annotations --dataset pie --limit 5
 ```
 
-### Path B — venv + pip
+### Path B - venv + pip
 
 `requirements.txt` is generated from what the code actually imports.
 
@@ -521,7 +521,7 @@ Verify either path:
 python -c "import pif, torch; print(pif.__version__, torch.__version__)"
 ```
 
-### Path C — Docker
+### Path C - Docker
 
 ```bash
 docker build -t pif .
@@ -579,7 +579,7 @@ PIE   annotations/annotations_vehicle.zip present (15M)
 
 The annotations arrive with the repos above. The **video clips** are separate.
 
-### JAAD clips — 3.1 GB, no request form
+### JAAD clips - 3.1 GB, no request form
 
 ```bash
 cd external/jaad
@@ -603,7 +603,7 @@ external/jaad/
   JAAD_clips/                 video_0001.mp4 ... video_0346.mp4   <- the download
 ```
 
-### PIE clips — 74 GB
+### PIE clips - 74 GB
 
 ```bash
 cd external/pie/annotations
@@ -641,7 +641,7 @@ python -m scripts.parse_annotations --dataset pie --limit 5
 ```
 
 Without clips the pose channel is filled with zeros and the model runs on
-context and gesture alone. Nothing crashes and no shape changes — but the
+context and gesture alone. Nothing crashes and no shape changes - but the
 loaders say so out loud rather than quietly training a dead branch, and any
 "fusion vs pose-only" comparison is meaningless until pose is real.
 
@@ -706,14 +706,14 @@ Note the interpreter: `.venv-carla`, not pixi. See "Two environments" above.
 
 The four scenarios:
 
-- **straight** — walks from the near kerb across the ego's lane. The base case.
-- **hesitate** — walks to the kerb, stops for a second or two, then commits.
+- **straight** - walks from the near kerb across the ego's lane. The base case.
+- **hesitate** - walks to the kerb, stops for a second or two, then commits.
   This is the case a purely kinematic predictor gets wrong: velocity drops to
   zero and the intent does not.
-- **occluded** — starts hidden behind a parked car and steps out into the road.
+- **occluded** - starts hidden behind a parked car and steps out into the road.
   This project documents occlusion as its main failure mode, and this is the
   only way to get a controlled supply of it.
-- **no_cross** — walks along the far pavement and never enters the ego's lane.
+- **no_cross** - walks along the far pavement and never enters the ego's lane.
   A negative that still moves, which is what the model has to separate from a
   real approach.
 
@@ -734,7 +734,7 @@ stepping outward from the lane until it finds pavement. A fixed offset does not
 work: Town10 parks cars along both kerbs, and a walker spawned on a car roof
 settles on the bodywork and then cannot move.
 
-Episodes that come out unusable are discarded rather than written — a walker
+Episodes that come out unusable are discarded rather than written - a walker
 staged behind a row of parked cars that never gets a clear frame, or one that
 never moves across the frame. The script says which and why.
 
@@ -805,7 +805,7 @@ encoder falls back to a default class when a behaviour column is missing, and
 on CARLA every one of those columns is missing, so an unmasked run trains three
 of the four heads towards a label the simulator never produced. Use
 `pif.data.carla.mask_unlabelled_gestures`, which blanks the atomic,
-communicative and transportive groups and keeps only the contextual one — that
+communicative and transportive groups and keeps only the contextual one - that
 last group is derived from the crossing state, which CARLA does know exactly.
 
 And do not report a CARLA score as a result about pedestrians. It is a result
@@ -841,7 +841,7 @@ peak VRAM this check  0.227 GiB
 
 (tail of the output, 30 Nov 2026)
 
-Exit code is 0 even with no GPU — everything here runs on CPU. It is non-zero
+Exit code is 0 even with no GPU - everything here runs on CPU. It is non-zero
 only if torch itself is broken.
 
 ### 2. Tests
@@ -861,11 +861,11 @@ checkpoint quietly means something different), the pose and context encoders
 (a feature called `torso_lean` that does not move when the torso leans is worse
 than no feature), the windowing rules that make this a forecast, the
 hand-written metrics (checked against worked examples with known answers), and
-the CARLA parser — its crossing-point derivation, the -1/0/1 convention, that
+the CARLA parser - its crossing-point derivation, the -1/0/1 convention, that
 it invents no gesture labels, and that a CARLA recording flows through the
 existing windowing code untouched.
 
-They need neither torch nor a GPU — `pif.data` deliberately keeps torch off its
+They need neither torch nor a GPU - `pif.data` deliberately keeps torch off its
 import path so parsing works in a minimal environment. They also need neither
 CARLA nor a running simulator: the CARLA tests read a small committed fixture
 under `tests/fixtures/carla`, which is hand-built to exercise the parser and is
@@ -917,7 +917,7 @@ example window: set01/video_0001 ped 1_1_1 frames 1013..1028 intent=0 lead=45
 Reading those two: JAAD tags behaviour only on ids ending in `b`, which is why
 92 pedestrians produce 27 behaviour tracks. PIE tags all of them, has boxed
 traffic objects where JAAD has scene flags, and no `transportive` labels at
-all. `crossing-irrelevant` is PIE's third value — the person crossed, but not
+all. `crossing-irrelevant` is PIE's third value - the person crossed, but not
 in front of the ego vehicle, which for a planner is a negative.
 
 ### 4. Synthetic smoke test
@@ -998,17 +998,17 @@ python -m scripts.train \
 
 Produces, in `artifacts/`:
 
-- `train_fusion.json` — full per-epoch history: train loss and its three parts
+- `train_fusion.json` - full per-epoch history: train loss and its three parts
   (intent, trajectory, gesture), learning rate, seconds, samples/s, peak VRAM,
   and validation metrics for every epoch
-- `fusion.pt` — checkpoint, with the model config and data config embedded so
+- `fusion.pt` - checkpoint, with the model config and data config embedded so
   `scripts/evaluate.py` and `scripts/export_onnx.py` can rebuild the model
   without being told which one it was
 
-Validation metrics per epoch: **average precision** (the headline — the
+Validation metrics per epoch: **average precision** (the headline - the
 positive class is a minority, and accuracy on an imbalanced binary problem
 mostly reports the class prior), ROC AUC, accuracy, precision, recall, F1,
-**miss rate** (crossings the model did not flag — for a planner, a late brake),
+**miss rate** (crossings the model did not flag - for a planner, a late brake),
 **false alarm rate** (phantom stops), **ADE/FDE** for the trajectory head in
 normalised image units, and mean gesture accuracy across the supervised groups.
 
@@ -1024,7 +1024,7 @@ python -m scripts.run_ablation \
 ```
 
 Trains the fused model and the pose-only baseline on identical windows, splits,
-optimiser, schedule, epochs and seeds — three seeds per arm by default — and
+optimiser, schedule, epochs and seeds - three seeds per arm by default - and
 writes `artifacts/ablation.json`. It prints a table of AP (mean ± std across
 seeds), AUC, F1 and miss rate per arm, plus the fused-minus-baseline delta in
 absolute and relative AP.
@@ -1076,7 +1076,7 @@ decides:
 Workers default to `min(8, os.cpu_count() - 2)`. Windows are small dense float
 arrays, not JPEGs, so past a handful of workers you are only adding IPC.
 
-These are deliberately conservative — the model is tiny (about 0.5M parameters)
+These are deliberately conservative - the model is tiny (about 0.5M parameters)
 and the ceiling is not memory. **On a bigger GPU, raise both**:
 
 ```bash
@@ -1096,13 +1096,13 @@ Other switches:
 
 - `--no-amp` turns off mixed precision. On by default on CUDA: bf16 where the
   card supports it (Ampere and later), fp16 otherwise, with a GradScaler only
-  in the fp16 case — bf16 has fp32's exponent range so scaling it is pointless
+  in the fp16 case - bf16 has fp32's exponent range so scaling it is pointless
   overhead.
 - `--compile` runs `torch.compile`. Off by default: on a model this small the
   compile takes longer than a short run. Worth it for a long real-data run.
 - `--device cuda:1` to pin a specific GPU.
 
-If you raise the batch size a lot, raise the learning rate with it — the
+If you raise the batch size a lot, raise the learning rate with it - the
 default `3e-4` was chosen for batches in the hundreds, and the loop uses a
 linear warmup then cosine decay.
 
@@ -1122,7 +1122,7 @@ Fixes, in the order to try them:
    can starve the machine on a laptop.
 3. Check nothing else is using the card: `nvidia-smi`. A browser or a desktop
    compositor can hold a gigabyte or more.
-4. `--no-amp` is *not* the fix — mixed precision uses less memory, not more.
+4. `--no-amp` is *not* the fix - mixed precision uses less memory, not more.
 
 Every run prints peak VRAM, so after one epoch you know how much headroom you
 have and can raise the batch size with evidence instead of guessing.
@@ -1134,7 +1134,7 @@ have and can raise the batch size with evidence instead of guessing.
 **`torch.cuda.is_available()` is False**
 
 Run `python scripts/check_gpu.py` and look at the `torch cuda build` line. If it
-says `cpu-only wheel`, pip installed the CPU build — reinstall with the
+says `cpu-only wheel`, pip installed the CPU build - reinstall with the
 `--index-url https://download.pytorch.org/whl/cu121` line above. If it shows a
 CUDA version but `cuda available` is still False, the driver is the problem:
 check `nvidia-smi` runs at all. The torch wheel brings its own CUDA runtime, so
@@ -1151,7 +1151,7 @@ runtime), but if you add an import from `pif.features.*` back into
 
 MediaPipe's released wheels are built against the numpy 1.x ABI, which is why
 `requirements.txt` pins `numpy<2`. If pip pulled numpy 2 anyway:
-`pip install "numpy<2"`. On Python 3.12+ there may be no wheel at all — use
+`pip install "numpy<2"`. On Python 3.12+ there may be no wheel at all - use
 3.11. Only `scripts/extract_pose.py` needs mediapipe; the tests, the smoke
 test, the ONNX export and the annotation parsers all run without it.
 
@@ -1163,26 +1163,26 @@ Missing system libraries, not Python ones:
 **`no JAAD annotations under external/jaad`**
 
 `bash scripts/fetch_external.sh`. If it already ran, check
-`external/jaad/annotations` has 346 `video_*.xml` files — a shallow clone that
+`external/jaad/annotations` has 346 `video_*.xml` files - a shallow clone that
 was interrupted leaves the directory there but short.
 
 **`no such JAAD split: .../split_ids/default/train.txt`**
 
 The split files ship with the JAAD repo. If they are missing, `build_jaad`
-falls back to a deterministic 75/25 split by video number and carries on — but
+falls back to a deterministic 75/25 split by video number and carries on - but
 you are then not on the published protocol, so say so in any comparison.
 
 **`data source 'jaad' produced 0 train / 0 val windows`**
 
 The annotations parsed but nothing survived windowing. Usual causes: pointing
 `--data-root` at the wrong directory, or `window`/`lead` set so long that no
-track is long enough. Run `scripts/parse_annotations.py` first — it prints the
+track is long enough. Run `scripts/parse_annotations.py` first - it prints the
 window count directly.
 
 **ONNX round trip fails**
 
 Look at `max|dp|` in the report. A large disagreement usually means a branch
-was traced away — check the model was in `.eval()` (dropout is active in train
+was traced away - check the model was in `.eval()` (dropout is active in train
 mode and the two will never agree) and that the export ran on CPU in fp32, not
 inside an autocast context.
 
@@ -1203,8 +1203,8 @@ inside an autocast context.
   Estimation.** IV 2018. The pose-only crossing classifier that the ablation's
   baseline arm stands in for.
 - Sun, Xiao, Liu & Wang. **Deep High-Resolution Representation Learning for
-  Human Pose Estimation.** CVPR 2019. HRNet, the estimator this repo is
-  structured to swap in for MediaPipe.
+  Human Pose Estimation.** CVPR 2019. HRNet, a top-down estimator like the
+  RTMPose backend used here.
 
 - Azarmi, Rezaei, Wang & Arabian. **Feature Importance in Pedestrian Intention
   Prediction: A Context-Aware Review.** arXiv 2409.07645, 2024. Finds bounding boxes
@@ -1217,5 +1217,5 @@ real-pedestrian numbers in this repository are on JAAD only; PIE has not been ru
 ## Licence
 
 The code here is mine. JAAD and PIE are the property of their authors and carry
-their own licences — see `external/jaad/LICENSE` and `external/pie/LICENSE`
+their own licences - see `external/jaad/LICENSE` and `external/pie/LICENSE`
 after running the fetch script. Neither dataset is redistributed here.
